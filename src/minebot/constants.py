@@ -5,7 +5,8 @@
 - QML 无法导入 Python 常量，UI 内的同类字符串暂以字面量维护，修改时需同步本文件；
 - 仅在单一函数内使用的算法调参值不在此集中，保留在各自模块并配合注释。
 """
-from enum import IntEnum
+from enum import Enum, IntEnum
+from itertools import product
 
 # ── 识别类别（与模型 class_names / 资源文件名一致，禁止重命名） ──
 
@@ -15,30 +16,30 @@ REVEALED = "REVEALED"
 CORRECT_FLAG = "CORRECT_FLAG"
 WRONG_FLAG = "WRONG_FLAG"
 
-FLAG_POSITIVE_REAL = "FLAG_POSITIVE_REAL"
-FLAG_NEGATIVE_REAL = "FLAG_NEGATIVE_REAL"
-FLAG_POSITIVE_IMAGINARY = "FLAG_POSITIVE_IMAGINARY"
-FLAG_NEGATIVE_IMAGINARY = "FLAG_NEGATIVE_IMAGINARY"
 
-FLAG_KINDS = frozenset(
-    {
-        FLAG_POSITIVE_REAL,
-        FLAG_NEGATIVE_REAL,
-        FLAG_POSITIVE_IMAGINARY,
-        FLAG_NEGATIVE_IMAGINARY,
-    }
-)
-FLAG_PREFIX = "FLAG_"
+class MineState(Enum):
+    OPEN = (0, 0)
+    FLAG_POSITIVE_REAL = (1, 0)
+    FLAG_NEGATIVE_REAL = (-1, 0)
+    FLAG_POSITIVE_IMAGINARY = (0, 1)
+    FLAG_NEGATIVE_IMAGINARY = (0, -1)
+
+    def __lt__(self, other):
+        if not isinstance(other, MineState):
+            return NotImplemented
+        return self.value < other.value
+
+
+# 未翻开的格子包含无旗盖格和四种玩家旗。
+UNREVEALED_KINDS = frozenset(
+    state.name for state in MineState if state is not MineState.OPEN
+) | {COVERED}
+
+DIRECT8 = tuple(c for c in product(range(-1, 2), repeat=2) if c != (0, 0))
 
 
 class NormSquare(IntEnum):
-    """数字格类别 → 范数平方 D（与素材表 D= 标注一致）。
-
-    游戏格面显示的是 √D，因此：
-    - 整数格 OPEN_INTEGER_n 对应 D = n²；
-    - 根号格 OPEN_RADICAL_系数_被开方数 对应 D = 系数² × 被开方数。
-    成员名与识别类别字符串完全一致，可用 NormSquare[kind].value 取值。
-    """
+    """打开格子数字模的平方枚举"""
 
     OPEN_INTEGER_0 = 0
     OPEN_INTEGER_1 = 1
@@ -65,10 +66,13 @@ class NormSquare(IntEnum):
     OPEN_RADICAL_5_2 = 50
     OPEN_INTEGER_8 = 64
 
+    @classmethod
+    def has_name(cls, name):
+        return name in cls.__members__
 
-# 求解提示可用的操作类型（OPEN 表示建议翻开）。
-OPEN = "OPEN"
-HINT_KINDS = FLAG_KINDS | {OPEN}
+
+# 求解提示可用的操作类型
+HINT_KINDS = frozenset(MineState.__members__)
 
 # 余雷区 LED 槽位类别；数字槽位为 "0"–"9"。
 SLOT_MINUS = "MINUS"

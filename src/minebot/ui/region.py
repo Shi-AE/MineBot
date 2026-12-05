@@ -1,6 +1,10 @@
+import sys
+
 from PySide6.QtCore import QMetaObject, QObject, QRect, QTimer, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QRegion, QWindow
 from PySide6.QtQml import QQmlComponent
+
+from ..error_reporting import format_exception
 
 
 class RegionWindowController(QObject):
@@ -74,6 +78,8 @@ class RegionWindowController(QObject):
             )
         except KeyError as error:
             print(
-                f"[ui] region window not found: {error.args[0]}",
+                f"[ui] region window not found: {error.args[0]}\n"
+                f"{format_exception(error)}",
+                file=sys.stderr,
                 flush=True,
             )

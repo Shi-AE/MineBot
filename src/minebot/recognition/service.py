@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRect, QThread, Signal, Slot
 from PySide6.QtGui import QImage
 
+from ..error_reporting import format_exception
 from ..constants import (
     CELL_CONFIDENCE_THRESHOLD,
     CELL_MARGIN_THRESHOLD,
@@ -138,7 +139,9 @@ class _RecognitionThread(QThread):
                 _SLOT_THRESHOLDS,
             )
         except Exception as error:
-            self.errorRaised.emit(f"识别模型初始化失败: {error}")
+            self.errorRaised.emit(
+                f"识别模型初始化失败:\n{format_exception(error)}"
+            )
             return
 
         processors = {
@@ -173,7 +176,9 @@ class _RecognitionThread(QThread):
                 if snapshot is not None:
                     self.snapshotReady.emit(snapshot_to_qml(snapshot))
             except Exception as error:
-                self.errorRaised.emit(f"第 {frame_number} 帧: {error}")
+                self.errorRaised.emit(
+                    f"第 {frame_number} 帧:\n{format_exception(error)}"
+                )
 
     def _classifier(
         self,

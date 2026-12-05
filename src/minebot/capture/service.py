@@ -7,6 +7,7 @@ import mss
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 from PySide6.QtGui import QImage
 
+from ..error_reporting import format_exception
 from .windows import exclude_from_capture, window_rect
 
 
@@ -66,7 +67,7 @@ class _CaptureThread(QThread):
                     if wait_time > 0:
                         self._stop_event.wait(wait_time)
         except Exception as error:
-            self.errorRaised.emit(str(error))
+            self.errorRaised.emit(format_exception(error))
 
 
 class CaptureService(QObject):
@@ -97,7 +98,7 @@ class CaptureService(QObject):
             exclude_from_capture(target.mask_hwnd)
             window_rect(target.mask_hwnd)
         except (OSError, RuntimeError) as error:
-            self.errorRaised.emit(str(error))
+            self.errorRaised.emit(format_exception(error))
             return
 
         thread = _CaptureThread(

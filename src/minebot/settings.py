@@ -15,6 +15,7 @@ from PySide6.QtCore import (
 )
 
 from .constants import PROCESSOR_AUTO
+from .error_reporting import format_exception
 from .processors import detect_processor_options
 
 _COLOR_ENTRIES = (
@@ -294,4 +295,7 @@ class AppSettings(QObject):
             if not save_file.commit():
                 raise OSError(save_file.errorString())
         except OSError as error:
-            print(f"无法保存配置 {self._path}: {error}", file=sys.stderr)
+            print(
+                f"无法保存配置 {self._path}:\n{format_exception(error)}",
+                file=sys.stderr,
+            )

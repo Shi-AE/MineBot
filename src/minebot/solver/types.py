@@ -1,16 +1,115 @@
-from dataclasses import dataclass
+import bisect
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import product
 
-from ..constants import FLAG_KINDS, HINT_KINDS, RESULT_STATUSES
+from ..constants import HINT_KINDS, RESULT_STATUSES, MineState, NormSquare
 
 __all__ = (
-    "FLAG_KINDS",
     "HINT_KINDS",
     "RESULT_STATUSES",
     "SolverCellHint",
     "SolverOption",
     "SolverResult",
+    "CoveredCheck",
+    "RevealedCheck",
     "validate_result",
+    "MINE_TABLE"
 )
+
+
+class MineTable:
+    _instance = None
+    table: dict[int, dict[int, list[tuple[MineState, ...]]]]
+
+    def __new__(cls):
+        if cls._instance is None:
+            inst = super().__new__(cls)
+            inst._build()
+            cls._instance = inst
+        return cls._instance
+
+    def _build(self):
+        self.table = {i: {ns.value: [] for ns in NormSquare} for i in range(1, 9)}
+        # 构建表
+        states = sorted(MineState)
+        for n in range(1, 9):
+            for comb in product(states, repeat=n):
+                real_sum = 0
+                imag_sum = 0
+                for item in comb:
+                    real, imag = item.value
+                    real_sum += real
+                    imag_sum += imag
+                ns = real_sum ** 2 + imag_sum ** 2
+                self.table[n][ns].append(comb)
+
+    @lru_cache(maxsize=2048)
+    def _get_range(self, n, ns, prefix):
+        bucket = self.table[n][ns]
+        prefix_len = len(prefix)
+        l = bisect.bisect_left(bucket, prefix, key=lambda item: item[:prefix_len])
+        r = bisect.bisect_right(bucket, prefix, key=lambda item: item[:prefix_len])
+        return l, r
+
+    def prefix_query(self, n, ns, prefix: tuple[MineState, ...]) -> Iterator[tuple[MineState, ...]]:
+        bucket = self.table[n][ns]
+        prefix_len = len(prefix)
+        l, r = self._get_range(n, ns, prefix)
+        for i in range(l, r):
+            yield bucket[i][prefix_len:]
+
+
+MINE_TABLE = MineTable()
+
+
+@dataclass(eq=False, repr=False)
+class RevealedCheck:
+    covered: list[CoveredCheck] = field(default_factory=list)
+    norm_square: NormSquare = NormSquare.OPEN_INTEGER_0
+
+    def mark_count(self):
+        count = 0
+        for covered_item in self.covered:
+            if covered_item.is_checked:
+                count += 1
+        return count
+
+    def need_check(self) -> bool:
+        for item in self.covered:
+            if not item.is_checked:
+                return False
+        return True
+
+
+@dataclass(eq=False, repr=False)
+class CoveredCheck:
+    row: int
+    column: int
+    revealed: list[RevealedCheck] = field(default_factory=list)
+    mine_state: MineState = MineState.OPEN
+    is_checked: bool = False
+    solve_count: Counter[MineState] = field(default_factory=Counter)
+
+    def check_valid(self) -> bool:
+        for revealed_item in self.revealed:
+            real_sum = 0
+            imag_sum = 0
+            if not revealed_item.need_check():
+                continue
+            for covered_item in revealed_item.covered:
+                real, imag = covered_item.mine_state.value
+                real_sum += real
+                imag_sum += imag
+            if real_sum ** 2 + imag_sum ** 2 != revealed_item.norm_square.value:
+                return False
+        return True
+
+    def calculate_probability_count(self) -> list[tuple[MineState, float]]:
+        total = sum(self.solve_count.values())
+        return [(item, n / total) for item in MineState if (n := self.solve_count[item])]
 
 
 @dataclass(frozen=True)

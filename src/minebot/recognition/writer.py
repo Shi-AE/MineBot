@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PySide6.QtGui import QImage
 
+from ..error_reporting import format_exception
 from ..constants import (
     DEBUG_CELL_DIRNAME,
     DEBUG_CELL_GLOB,
@@ -84,7 +85,9 @@ class DebugWriter:
             try:
                 self._write(frame)
             except Exception as error:
-                self._on_error(f"保存开发者截图失败: {error}")
+                self._on_error(
+                    f"保存开发者截图失败:\n{format_exception(error)}"
+                )
 
     def _write(self, frame: DebugFrame) -> None:
         self._output_dir.mkdir(parents=True, exist_ok=True)

@@ -3,6 +3,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QObject, Signal, Slot
 
+from ..error_reporting import format_exception
 from .types import SolverResult
 
 
@@ -105,4 +106,6 @@ class _SolverWorker:
                 # handler 失败后允许同一棋盘重试。
                 with self._condition:
                     self._last_board_key = ""
-                self._error_signal.emit(f"求解器提交失败: {error}")
+                self._error_signal.emit(
+                    f"求解器提交失败:\n{format_exception(error)}"
+                )
