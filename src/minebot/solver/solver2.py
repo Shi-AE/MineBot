@@ -1,13 +1,10 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import TypeAlias
 
 from .base_solver import BaseSolver
 from .types import SolverCellHint, RevealedCheck, MINE_TABLE
-from ..constants import MineState, STATUS_SOLVED
-
-MineDP: TypeAlias = dict[tuple[int, int], Counter[MineState]]
+from ..constants import STATUS_SOLVED
 
 
 class MineBotSolver(BaseSolver):
@@ -47,8 +44,10 @@ class MineBotSolver(BaseSolver):
             e.is_checked = False
 
         for g in revealed_group:
-            self.dp: tuple[dict[tuple[MineState, ...], MineDP]] = tuple(dict() for _ in range(len(g)))
-            self._deepseek(g)
+            self.dp = tuple(dict() for _ in range(len(g)))
+            num, res = self._deepseek(g)
+            for key, cnt in res.items():
+                self._covered_map[key].solve_count.update(cnt)
 
         # 构造提示
         hints = []
@@ -60,15 +59,9 @@ class MineBotSolver(BaseSolver):
             hints.append(self._hint(item.row, item.column, probability_list))
         return STATUS_SOLVED, hints
 
-    def _deepseek(self, g: list[RevealedCheck], deep: int = 0) -> MineDP:
+    def _deepseek(self, g: list[RevealedCheck], deep: int = 0):
         if deep >= len(g):
-            tdp: MineDP = {}
-            for e in self._covered_check_tuple:
-                if e.is_checked:
-                    counter = Counter({e.mine_state: 1})
-                    e.solve_count.update(counter)
-                    tdp[(e.row, e.column)] = counter
-            return tdp
+            return 1, {}
 
         revealed_check: RevealedCheck = g[deep]
         covered_list = revealed_check.covered
@@ -76,10 +69,7 @@ class MineBotSolver(BaseSolver):
         prefix = tuple(item.mine_state for item in covered_list if item.is_checked)
         # 查看记忆
         if prefix in self.dp[deep]:
-            catch: MineDP = self.dp[deep][prefix]
-            for loc, cnt in catch.items():
-                self._covered_map[loc].solve_count.update(cnt)
-            return catch
+            return self.dp[deep][prefix]
         # 周围格子数量
         n = len(covered_list)
         # 当前提示数字的模长平方
@@ -87,6 +77,7 @@ class MineBotSolver(BaseSolver):
         # 获取需要修改部分
         uncheck = tuple(item for item in covered_list if not item.is_checked)
         tdp = {}
+        success_cnt = 0
         for comb in MINE_TABLE.prefix_query(n, norm_square, prefix):
             # 标记
             for mine_state, item in zip(comb, uncheck, strict=True):
@@ -94,17 +85,25 @@ class MineBotSolver(BaseSolver):
                 item.is_checked = True
 
             # 计算
-            res = self._deepseek(g, deep + 1)
-
-            # 增量合并计数
-            for key, cnt in res.items():
-                tdp.setdefault(key, Counter()).update(cnt)
+            success, res = self._deepseek(g, deep + 1)
 
             # 还原
             for item in uncheck:
                 item.is_checked = False
 
-        # 记忆化
-        self.dp[deep][prefix] = tdp
+            if success:
+                # 通路计数
+                success_cnt += success
 
-        return tdp
+                # 当前状态合并
+                for item in uncheck:
+                    tdp.setdefault((item.row, item.column), Counter())[item.mine_state] += success
+
+                # 增量合并计数
+                for key, cnt in res.items():
+                    tdp.setdefault(key, Counter()).update(cnt)
+
+        # 记忆化
+        self.dp[deep][prefix] = success_cnt, tdp
+
+        return success_cnt, tdp
