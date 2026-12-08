@@ -18,11 +18,13 @@ class MineBotSolver(BaseSolver):
         while self._revealed_check_set:
             tg: list[RevealedCheck] = []
             tr = next(iter(self._revealed_check_set), None)
+            tr_set: set[RevealedCheck] = set()
+
             while tr:
                 tg.append(tr)
                 self._revealed_check_set.remove(tr)
+                tr_set.discard(tr)
 
-                tr_set: set[RevealedCheck] = set()
                 for c_item in tr.covered:
                     c_item.is_checked = True
                     for r_item in c_item.revealed:
@@ -39,13 +41,14 @@ class MineBotSolver(BaseSolver):
 
             if tg:
                 revealed_group.append(tg)
-        # 重置
-        for e in self._covered_check_tuple:
-            e.is_checked = False
+
+            # 重置
+            for e in self._covered_check_tuple:
+                e.is_checked = False
 
         for g in revealed_group:
             self.dp = tuple(dict() for _ in range(len(g)))
-            num, res = self._deepseek(g)
+            _, res = self._deepseek(g)
             for key, cnt in res.items():
                 self._covered_map[key].solve_count.update(cnt)
 
