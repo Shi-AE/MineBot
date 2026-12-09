@@ -69,6 +69,9 @@ MINE_TABLE = MineTable()
 class RevealedCheck:
     covered: list[CoveredCheck] = field(default_factory=list)
     norm_square: NormSquare = NormSquare.OPEN_INTEGER_0
+    prefix: tuple[CoveredCheck, ...] = field(default_factory=tuple)
+    suffix: tuple[CoveredCheck, ...] = field(default_factory=tuple)
+    memory: tuple[CoveredCheck, ...] = field(default_factory=tuple)
 
     def mark_count(self):
         count = 0
