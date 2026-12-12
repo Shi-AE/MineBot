@@ -54,6 +54,13 @@ class MineTable:
         r = bisect.bisect_right(bucket, prefix, key=lambda item: item[:prefix_len])
         return l, r
 
+    @lru_cache(maxsize=2048)
+    def avg_comb_count(self, n, ns, pl):
+        counter = Counter()
+        for comb in self.table[n][ns]:
+            counter[comb[:pl]] += 1
+        return sum(counter.values()) / len(counter)
+
     def prefix_query(self, n, ns, prefix: tuple[MineState, ...]) -> Iterator[tuple[MineState, ...]]:
         bucket = self.table[n][ns]
         prefix_len = len(prefix)
@@ -72,6 +79,7 @@ class RevealedCheck:
     prefix: tuple[CoveredCheck, ...] = field(default_factory=tuple)
     suffix: tuple[CoveredCheck, ...] = field(default_factory=tuple)
     memory: tuple[CoveredCheck, ...] = field(default_factory=tuple)
+    extra: list[RevealedCheck] = field(default_factory=list)
 
     def mark_count(self):
         count = 0
@@ -80,11 +88,28 @@ class RevealedCheck:
                 count += 1
         return count
 
+    def avg_comb_count(self):
+        pl = sum(item.is_checked for item in self.covered)
+        n = len(self.covered)
+        ns = self.norm_square
+        return  MINE_TABLE.avg_comb_count(n, ns, pl)
+
+
     def need_check(self) -> bool:
         for item in self.covered:
             if not item.is_checked:
                 return False
         return True
+
+    def is_satisfied(self):
+        real_sum = 0
+        imag_sum = 0
+        for item in self.covered:
+            real, imag = item.mine_state.value
+            real_sum += real
+            imag_sum += imag
+        ns = real_sum ** 2 + imag_sum ** 2
+        return ns == self.norm_square.value
 
 
 @dataclass(eq=False, repr=False)
